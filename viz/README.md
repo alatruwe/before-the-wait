@@ -33,6 +33,7 @@ A height therefore reads as "SDs above matched no-marker positions". By construc
 |---|---|
 | `wave_sample.json.gz` | **Gzipped JSON** (read with `gzip.open` / `zcat`). It holds 200 events drawn with `random.Random(20261122).sample(range(806), 200)`, in draw order. Each event has `trace_index`, `onset`, and `pos_z` and `neg_z` as [27 layers][40 distances], rounded to 2 decimals, with the JSON empty value where missing. It also has `n` for all 806 events, the layer and distance axes, `seams` and a `note`. |
 | `wave_mean.csv` | For each layer and d: mean `pos_z`, mean `neg_z` and `n`, over all 806 events. |
+| `wave.html` | The animated illustration. It reads `wave_sample.json.gz` directly and averages the 200 events as they arrive, one strand per distance and one point per layer; the gray sheet is `neg_z`. A browser will not let a page opened by double-click read a neighbouring file, so it has to be served: run `python -m http.server` in the repository root and open `/viz/wave.html`. While it plays, strands are averaging different numbers of events; only the final frame is one consistent picture. |
 
 ## How the data was made
 
