@@ -218,8 +218,6 @@ In the two near bands the output state alone scores slightly above the combined 
 
 Reproducibility. Code, traces, labels, the audit sheet and all result files are in the repository. Model weights and hidden states are rebuilt by the scripts.
 
-**How AI was used.** The README's disclosure is the starting point.
-
 ## References
 
 1. Sofroniew et al. 2026, "Emotion Concepts and their Function in a Large Language Model", Transformer Circuits Thread, <https://transformer-circuits.pub/2026/emotions/index.html>

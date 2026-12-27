@@ -1,8 +1,8 @@
 # before-the-wait
 
-**Question.** In DeepSeek-R1-Distill-Qwen-1.5B solving GSM8K problems, does a linear readout of the model's middle layers forecast a "wait" better than a stated outside reader: the text so far, the model's output distribution, and position? If so, at which distances?
+**Question.** In DeepSeek-R1-Distill-Qwen-1.5B solving GSM8K problems, does a linear readout of the model's middle layers forecast a "wait" better than a stated outside classifier: the text so far, the model's output distribution, and position? If so, at which distances?
 
-The residual stream at a token is a function of the tokens up to it, so the inside cannot hold information the text lacks; the test is whether a simple readout of the model's own computation beats a specified reader of the same text.
+The residual stream at a token is a function of the tokens up to it, so the inside cannot hold information the text lacks; the test is whether a simple readout of the model's own computation beats a specified classifier given the same text.
 
 The test compares linear probes on the residual stream (simple classifiers reading the model's internal activations) against a baseline: one classifier trained on all of those outside signals together. Each of four bands gets its own verdict: 2–5, 6–10, 11–20 and 21–40 tokens before the "wait".
 
@@ -18,9 +18,9 @@ Every registered step has run. The write-up is in progress: a draft of the repor
 
 **Reading a verdict.** Each band's verdict comes from the 98.75% interval on the lift (probe AUROC minus rival AUROC), against a pre-registered bar of δ = 0.05. Positive: the interval lies above zero and reaches δ. Null: the interval lies entirely below δ. Inconclusive: the interval includes both zero and δ, and the data cannot tell.
 
-A positive band means a simple readout of the model's middle layers beats the stated outside reader at that distance. A null means that reader, given the text, the model's output distribution and position, gets as much about an upcoming "wait" as the readout does. If the readout and the reader are both near chance in a band, neither forecasts at that distance, and the null says nothing about the inside. All of these are results; the design can produce a real null.
+A positive band means a simple readout of the model's middle layers beats the stated outside classifier at that distance. A null means that classifier, given the text, the model's output distribution and position, gets as much about an upcoming "wait" as the readout does. If the readout and the classifier are both near chance in a band, neither forecasts at that distance, and the null says nothing about the inside. All of these are results; the design can produce a real null.
 
-**Against the outside reader.** At 6–10 tokens before a "wait", the probe forecast it better than the outside reader, by +0.045 AUROC against the bar of 0.05: a positive verdict, with the estimate just under the bar. At 2–5 tokens the probe also leads, by too little to count. At 11–20 and 21–40 tokens the result is inconclusive.
+**Against the outside classifier.** At 6–10 tokens before a "wait", the probe forecast it better than the outside classifier, by +0.045 AUROC against the bar of 0.05: a positive verdict, with the estimate just under the bar. At 2–5 tokens the probe also leads, by too little to count. At 11–20 and 21–40 tokens the result is inconclusive.
 
 | Band (tokens before the "wait") | Probe AUROC | Rival AUROC | Lift | 98.75% interval | Verdict at δ = 0.05 |
 |---|---|---|---|---|---|
@@ -31,7 +31,7 @@ A positive band means a simple readout of the model's middle layers beats the st
 
 Full table, counts, controls and secondary verdicts: [`results/verdicts.md`](results/verdicts.md).
 
-**Against a stronger reader.** The positive band triggered a second, registered test (§8): the same kind of probe on a larger sibling model, DeepSeek-R1-Distill-Qwen-7B, reading the same tokens. At 6–10 tokens the two are level: lift −0.002, 98.75% interval −0.010 to +0.006, a null. The probe beats the hand-built outside reader and does not beat this one. Details: [`results/stronger_rival.md`](results/stronger_rival.md).
+**Against a stronger classifier.** The positive band triggered a second, registered test (§8): the same kind of probe on a larger sibling model, DeepSeek-R1-Distill-Qwen-7B, reading the same tokens. At 6–10 tokens the two are level: lift −0.002, 98.75% interval −0.010 to +0.006, a null. The probe beats the hand-built outside classifier and does not beat this one. Details: [`results/stronger_rival.md`](results/stronger_rival.md).
 
 **What the label is.** A hand audit of 100 test onsets (§12) asked whether the trace changes what it held just before the marker. In 13 it did: precision 0.13, 95% interval 0.05 to 0.22. The probe forecasts the marker, and the marker is rarely an overturn. The registered follow-up comparing real and false markers needed 20 real ones and was not run. Details: [`results/audit.md`](results/audit.md).
 
@@ -39,10 +39,10 @@ Full table, counts, controls and secondary verdicts: [`results/verdicts.md`](res
 
 ## Record
 
-- **Frozen before the data.** The pre-registration is frozen at tag `prereg-freeze` (2026-10-24): [`methodology/pre-registration.md`](methodology/pre-registration.md). The confirmatory verdicts were scored on 2026-11-15; the hand audit, the stronger reader and the exploratory analyses ran on 2026-11-21.
+- **Frozen before the data.** The pre-registration is frozen at tag `prereg-freeze` (2026-10-24): [`methodology/pre-registration.md`](methodology/pre-registration.md). The confirmatory verdicts were scored on 2026-11-15; the hand audit, the stronger classifier and the exploratory analyses ran on 2026-11-21.
 - **Deviations.** None is logged in §16.
 - **Choices after the freeze.** Procedural choices the pre-registration left open are in [`methodology/decisions.md`](methodology/decisions.md) (D15–D25), each dated before the data it concerns.
-- **Test split.** Scored once for the verdicts, once more for band 6–10 in the stronger-reader test, and read again for the exploratory analyses and the illustration data in [`viz/`](viz/); nothing was chosen or tuned on it.
+- **Test split.** Scored once for the verdicts, once more for band 6–10 in the stronger-classifier test, and read again for the exploratory analyses and the illustration data in [`viz/`](viz/); nothing was chosen or tuned on it.
 - **Sample size.** [`results/count_calculations.md`](results/count_calculations.md): the pilot-derived numbers, N = 320 traces and m = 555 onsets per band.
 - **Step-by-step results**, in the order they were produced: [`run_summary.md`](results/run_summary.md), [`examples_summary.md`](results/examples_summary.md), [`extraction_summary.md`](results/extraction_summary.md), [`gate.md`](results/gate.md), [`probes.md`](results/probes.md), [`rival.md`](results/rival.md), [`verdicts.md`](results/verdicts.md), [`audit.md`](results/audit.md), [`stronger_rival.md`](results/stronger_rival.md), [`exploratory/summary.md`](results/exploratory/summary.md).
 
@@ -59,14 +59,14 @@ Full table, counts, controls and secondary verdicts: [`results/verdicts.md`](res
 |---|---|
 | `methodology/` | Pre-registration (frozen) and design decisions |
 | `src/before_the_wait/` | Package code. `lexicon.py` is the marker lexicon, copied verbatim from frictionmap at a pinned commit |
-| `scripts/` | One script per step: generation, counts, example building, extraction, gate, probes, rival, verdicts, audit, stronger reader, exploratory analyses. `smoke_test.py` checks the environment |
+| `scripts/` | One script per step: generation, counts, example building, extraction, gate, probes, rival, verdicts, audit, stronger classifier, exploratory analyses. `smoke_test.py` checks the environment |
 | `tests/` | `pytest` tests |
 | `notes/` | Working notes. `environment.md` records the machine, package versions and pinned hashes |
 | `notebooks/` | Analysis notebooks |
 | `results/` | Pilot results (`c1_*`, `c3_*`, `count_calculations.md`) and the run's results: one summary per step, with the CSVs behind them. `results/exploratory/` holds the exploratory analyses |
 | `audit/` | The hand audit: the seeded draw, the sheet the labeler read, and the labels |
 | `probes/` | The four frozen probes, one per band |
-| `rival_7b/` | The frozen 7B reader for band 6–10 |
+| `rival_7b/` | The frozen 7B classifier for band 6–10 |
 | `report/` | The report (draft in progress) and its figures; `scripts/make_report_figures.py` redraws them |
 | `viz/` | Data for an illustration, from exploratory analysis 1: per-event test scores (a gzipped sample of 200 events) and their means. Not a result |
 | `traces/` | Generated reasoning traces: `traces/pilot/` holds the 30 pilot traces, `traces/run/` the 320 traces of the run |
