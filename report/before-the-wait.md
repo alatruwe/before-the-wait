@@ -1,34 +1,48 @@
 # Before the wait: does a model's inside forecast a reconsideration marker earlier than the outside does?
 
-*Draft in progress, 2026-11-28. The abstract and the method, results and exploratory sections are complete. The introduction, related work, discussion and limitations are still being written. Sections marked **[Adeline]** are hers to write; sections marked **[drafted from the record]** were drafted by Claude from the repository files and are under her review. How AI was used is stated at the end.*
+*Draft in progress, 2026-12-27.*
 
 ## Abstract
 
-*Written by Adeline (2026-11-27).*
+Reading a model's chain of thought is a leading proposal for monitoring it. That only works if the text keeps up with the process behind it. We test this for one behavior in one small model: re-evaluation markers such as "wait" in a reasoning trace.
 
-Reading a model's chain of thought is a leading proposal for monitoring it. That only works if the text keeps up with the process behind it. Re-evaluation markers such as "wait" are visible, countable events in a reasoning trace (here a fixed lexicon of 13 phrases; "wait" accounts for 71% of occurrences), so their arrival can be timed against the model's internals. In this experiment, we have DeepSeek-R1-Distill-Qwen-1.5B solve GSM8K problems and we ask: does a linear readout of the model's middle layers forecast a marker better than an outside reader (given the text so far, the model's output distribution, and position)? If so, at which distances? Each of four token bands gets its own verdict: 2–5, 6–10, 11–20 and 21–40 tokens before the marker. We find that at 6–10 tokens before the marker, our probe predicts the marker better than the outside reader (positive result with the estimate just under our pre-registered bar), while at 2–5 tokens the difference is too small to be meaningful and beyond 10 tokens our data is inconclusive. Since we built the reader, a positive result could also mean our reader is not strong enough. So we run a second test against a stronger reader (using a larger sibling model) and the probe and the stronger reader are even. For this model and this behavior, the text keeps up with the internals for a capable reader. Finally, considering the meaning of the markers, a hand audit of 100 markers finds that only 13 are followed by a visible change in the reasoning: the marker itself is rarely a sign of reconsideration. Relying only on marker counts is not a strong enough proxy for the model's reconsideration.
+We have DeepSeek-R1-Distill-Qwen-1.5B solve math problems and ask, in a pre-registered design, whether a linear probe on the model's middle layers forecasts an upcoming marker better than a classifier given everything visible outside, from 2 to 40 tokens ahead.
+
+The probe has a small edge at 6–10 tokens, a smaller one at 2–5, and nothing conclusive further back. Against a stronger classifier built on a larger sibling model, the edge at 6–10 disappears: a capable classifier gets the same information from the outside.
+
+A hand audit also finds that only 13 of 100 markers are followed by a visible change in the reasoning: the marker itself is rarely a sign of reconsideration. Relying only on marker counts is not a strong enough proxy for the model's reconsideration.
 
 ## 1. Introduction
 
-**[Adeline]** The bridge from FrictionMap. The question. What is claimed and what is not (the label is the marker, not reconsideration).
+As part of another project, we developed a tool, [FrictionMap](https://github.com/alatruwe/frictionmap), which gives file-level friction observability in AI coding sessions (developed on Claude Opus 4.6). Among other proxies, it measures re-evaluation patterns in extended thinking traces and it treats lexical markers in thinking blocks as evidence of an internal state: the model is struggling here.\
+In specific cases, it has been shown that an internal state may drive behavior without being reflected in the text of the thinking traces [1] and that raises the question: is the marker the first sign, or is something visible earlier inside?
+
+In language models generally, we know hidden states carry information about tokens several steps ahead [2], and on DeepSeek-R1-Distill-Qwen-1.5B, prior work already showed that, one token before a "wait",  the inside looks different from similar positions where no "wait" follows [3].\
+What has not been tested, though, is how far back the inside looks different and whether the internal state tells more about a "wait" coming than an outside classifier would.\
+These are the questions we are asking here: does a linear probe on the model's middle layers forecast a marker better than an outside classifier given everything visible, and if so, how far back?
+
+In this pre-registered experiment, we have DeepSeek-R1-Distill-Qwen-1.5B solve GSM8K problems and we track where markers appear in the reasoning. We train two classifiers; one probe that reads the inside, the other one reads everything visible, to answer the question: is a marker coming? We then test them on four token bands: 2–5, 6–10, 11–20 and 21–40 tokens before the marker.
 
 ![Figure 1](figures/fig1_setup.png)
 
-**Figure 1.** **[Adeline: caption]** The setup. Band widths are schematic, not to scale.
+**Figure 1.** At a position t before a marker, three classifiers answer the same question: is a marker coming in this band? The probe reads the 1.5B model's own state at one middle layer. The outside classifier reads everything visible up to t. The stronger classifier, used for band 6–10 only, reads the state of a larger sibling model given the same tokens.
+
+We find that at 6–10 tokens before the marker, the probe predicts the marker slightly better than the outside classifier, just under the size we had set in advance as meaningful. At 2–5 tokens the edge is real but smaller than that size, and beyond 10 tokens our data is inconclusive.\
+Since we built the outside classifier, a positive result could also mean our classifier is not strong enough. So we run a second test against a stronger classifier (using a larger sibling model) and find that the probe and the stronger classifier are even. For this model and this behavior, a capable classifier can get the same information from the outside.
+
+Finally, we consider the meaning of the markers: a hand audit of 100 markers finds that only 13 are followed by a visible change in the reasoning. Most markers are not followed by any visible change, which questions reading a marker by itself as a sign of struggle.
 
 ## 2. Related work
 
-**[Adeline]** The papers the pre-registration cites are listed in the references. The two published numbers used to set δ are in the fact sheet, section 10, with the caveat that they were extracted in October and should be checked against the papers.
+*To be written.*
 
 ## 3. Method
-
-**[drafted from the record]**
 
 ### 3.1 Pre-registration
 
 The design was frozen at tag `prereg-freeze` (commit `8ca3ebe`, 2026-10-24), before any probe or rival existed. Before the freeze, data was touched only to generate pilot traces, count markers, read traces, and measure the model's own next-token probabilities one token before a marker. The frozen document fixes the model, the data, the labels, the examples, the probe, the rival, the decision rule and the analyses that follow from each outcome.
 
-Where the frozen text was silent on an implementation detail, the detail was decided and dated before the data it concerns existed. These decisions are D15 to D25 in `methodology/decisions.md` and are listed in section 8. The deviations log is empty.
+Where the frozen text was silent on an implementation detail, the detail was decided and dated before the data it concerns existed. These decisions are D15 to D25 in `methodology/decisions.md` and are listed in Appendix A. The deviations log is empty.
 
 ### 3.2 Model and data
 
@@ -46,13 +60,13 @@ Labels come from the FrictionMap v1 marker lexicon, 13 phrases, copied unchanged
 
 The first match in a paragraph is an **onset**. Later matches in the same paragraph merge into it. Paragraphs are the model's own, separated by blank lines. The kept traces contain 3,344 matches and 2,519 onsets, 806 of them in the test split. "Wait" accounts for 71.3% of onsets.
 
-The label is therefore the emission of a marker. Whether a marker corresponds to a reconsideration is a separate question, measured by the audit in section 4.4.
+The label is therefore the emission of a marker. Whether a marker corresponds to a reconsideration is a separate question, measured by the audit in section 4.3.
 
 ### 3.4 Examples
 
 An example is one token position. For each position the distance to the next onset is counted in tokens. A position is a positive for a band if its distance falls in that band (2–5, 6–10, 11–20 or 21–40) and no other match lies between it and the onset.
 
-A negative is a position with no marker of any kind in the next 100 tokens. Positions 41 to 100 tokens before an onset are excluded from both classes. Each positive is paired with two negatives whose token is of the same kind (newline, period, comma, other punctuation, digit, word, other), taken from the same trace when one is available. Without this matching, any reader could score well by detecting the end of a sentence.
+A negative is a position with no marker of any kind in the next 100 tokens. Positions 41 to 100 tokens before an onset are excluded from both classes. Each positive is paired with two negatives whose token is of the same kind (newline, period, comma, other punctuation, digit, word, other), taken from the same trace when one is available. Without this matching, any classifier could score well by detecting the end of a sentence.
 
 Table 1 gives the counts. The probe and every rival use exactly these examples.
 
@@ -67,11 +81,11 @@ Table 1 gives the counts. The probe and every rival use exactly these examples.
 
 Hidden states were extracted with a second pass of the model over the stored token ids, never over re-tokenized text, at 206,989 positions and all 28 layers.
 
-### 3.5 The probe (the inside reader)
+### 3.5 The probe
 
 For each band and each of layers 1 to 27, a logistic regression with L2 regularization was fitted on the layer's state at the token, standardized with training statistics. The regularization strength was taken from a grid of five values. For each band, the layer and strength with the highest validation AUROC were chosen and then scored on test once. Layer 28, the state the output is computed from, was withheld from the probe and given to the rival.
 
-### 3.6 The combined rival (the outside reader)
+### 3.6 The combined rival (the outside classifier)
 
 The rival is one logistic regression per band on four groups of features, all computed from tokens up to the position and nothing later:
 
@@ -114,12 +128,10 @@ A null is reachable only with enough events. The minimum, computed before the ru
 
 Two analyses were registered to run only if a band was positive.
 
-- **A stronger reader.** For each positive band, the hidden states of DeepSeek-R1-Distill-Qwen-7B reading the same token ids, with the probe's recipe, every layer eligible, chosen on validation (D24). The registered claim has two levels: level 1, the probe beats the combined rival; level 2, it also beats this reader.
+- **A stronger classifier.** For each positive band, the hidden states of DeepSeek-R1-Distill-Qwen-7B reading the same token ids, with the probe's recipe, every layer eligible, chosen on validation (D24). The registered claim has two levels: level 1, the probe beats the combined rival; level 2, it also beats this classifier.
 - **A hand audit.** One hundred test onsets drawn at random (seed 20261020), each labeled real or false by one person, Adeline, before any per-onset probe score was viewed. A marker is **real** if the trace changes what it held just before the marker, visibly, in the marker's paragraph or the two that follow; a re-check that confirms is false (D23). A registered follow-up comparing probe scores before real and false markers required at least 20 of each.
 
 ## 4. Results
-
-**[drafted from the record: tables and the factual sentences. Interpretation belongs in section 6.]**
 
 ### 4.1 Probe against the combined rival
 
@@ -138,15 +150,15 @@ At δ = 0.03, bands 2–5 and 6–10 are positive and the far bands inconclusive
 
 ![Figure 2](figures/fig2_verdicts.png)
 
-**Figure 2.** Lift of the probe over each reader on test, with its 98.75% interval. The first four rows are the confirmatory verdicts (Table 3); the last row is the stronger-reader test of section 4.2 (Table 4). Drawn from `results/verdicts.csv` and `results/stronger_rival.csv`.
+**Figure 2.** Lift of the probe over each classifier on test, with its 98.75% interval. The first four rows are the confirmatory verdicts (Table 3); the last row is the stronger-classifier test of section 4.2 (Table 4). Drawn from `results/verdicts.csv` and `results/stronger_rival.csv`.
 
-### 4.2 Probe against the stronger reader
+### 4.2 Probe against the stronger classifier
 
-The 7B reader was fitted for band 6–10 only. Its best layer on validation was 19 (AUROC 0.857).
+The 7B classifier was fitted for band 6–10 only. Its best layer on validation was 19 (AUROC 0.857).
 
-**Table 4. Band 6–10 on test: the 1.5B probe against the 7B reader.**
+**Table 4. Band 6–10 on test: the 1.5B probe against the 7B classifier.**
 
-| Probe (1.5B, layer 18) | 7B reader (layer 19) | Lift | 98.75% interval | Verdict at δ = 0.05 |
+| Probe (1.5B, layer 18) | 7B classifier (layer 19) | Lift | 98.75% interval | Verdict at δ = 0.05 |
 |---|---|---|---|---|
 | 0.868 | 0.871 | −0.002 | −0.010 to +0.006 | null |
 
@@ -159,8 +171,6 @@ Of the 100 audited onsets, 13 were real and 87 false: a precision of 0.13 (95% i
 The follow-up comparing probe scores before real and false markers was not run: it required 20 real markers.
 
 ## 5. Exploratory analyses
-
-**[drafted from the record]**
 
 These were registered as exploratory. They carry no verdict. Their settings were fixed after the results above were known (D25), which is the registered order.
 
@@ -191,24 +201,38 @@ In the two near bands the output state alone scores slightly above the combined 
 
 ## 6. Discussion
 
-**[Adeline]** What "in the text" means after section 4.2. The word, the re-check and the overturn. What the paragraph finding does to the reading of the absolute scores.
+*To be written.*
 
 ## 7. Limitations
-
-**[Adeline]** A list to start from, each already on record:
 
 - One model, one dataset, and a label that is mostly one word.
 - The audit has one labeler, who knew which band was positive.
 - The audit's definition counts only a visible change within two paragraphs.
-- The probe, the rival and the 7B reader each chose the smallest regularization value in the grid in some bands, including the 7B reader and the rival at band 6–10.
+- The probe, the rival and the 7B classifier each chose the smallest regularization value in the grid in some bands, including the 7B classifier and the rival at band 6–10.
 - The combined rival scored slightly below its own output-state group in the two near bands.
-- The 7B reader comes from the same family and teacher as the 1.5B.
+- The 7B classifier comes from the same family and teacher as the 1.5B.
 - Negatives were matched on token kind, not on position within a paragraph.
 - Lexicon recall was not measured.
 
-## 8. Decisions made after the freeze
+## Statements
 
-**[drafted from the record]**
+Reproducibility. Code, traces, labels, the audit sheet and all result files are in the repository. Model weights and hidden states are rebuilt by the scripts.
+
+**How AI was used.** The README's disclosure is the starting point.
+
+## References
+
+1. Sofroniew et al. 2026, "Emotion Concepts and their Function in a Large Language Model", Transformer Circuits Thread, <https://transformer-circuits.pub/2026/emotions/index.html>
+2. Pal et al. 2023, Future Lens, arXiv 2311.04897
+3. Zhu et al., arXiv 2506.12217
+4. Troitskii et al., arXiv 2510.04128
+5. Venhoff et al., arXiv 2506.18167
+6. Ward et al., arXiv 2507.12638
+7. Yan et al. (ReflCtrl), arXiv 2512.13979
+8. Yuan et al. (Hidden Error Awareness), arXiv 2605.09502
+9. Wu, Morris and Levine 2024, "Do language models plan ahead for future tokens?", arXiv 2404.00859
+
+## Appendix A. Decisions made after the freeze
 
 Each was recommended in a planning session, decided by Adeline, and dated before the data it concerns existed. Full text and reasons are in `methodology/decisions.md`.
 
@@ -223,24 +247,7 @@ Each was recommended in a planning session, decided by Adeline, and dated before
 | D21 | 2026-11-14 | The rival's implementation details, each chosen not to handicap it |
 | D22 | 2026-11-15 | The verdict procedure: interval method, seeds, resampling unit |
 | D23 | 2026-11-15, final 2026-11-19 | The audit procedure |
-| D24 | 2026-11-21 | The stronger reader: layers, verdict rule, second test scoring |
+| D24 | 2026-11-21 | The stronger classifier: layers, verdict rule, second test scoring |
 | D25 | 2026-11-21 | How each exploratory analysis is computed |
 
-D25 was decided after the confirmatory verdicts, the audit and the stronger-reader result were known. That is the order the pre-registration sets for exploratory work.
-
-## Statements
-
-**Reproducibility.** Code, traces, labels, the audit sheet and all result files are in the repository. Model weights and hidden states are rebuilt by the scripts.
-
-**How AI was used.** **[Adeline]** The README's disclosure is the starting point. This report adds: sections 3, 4 (tables and factual sentences), 5 and 8 were drafted by Claude from the repository record and edited by Adeline; the abstract, sections 1, 2, 6 and 7 are hers.
-
-## References
-
-- Zhu et al., arXiv 2506.12217
-- Troitskii et al., arXiv 2510.04128
-- Venhoff et al., arXiv 2506.18167
-- Ward et al., arXiv 2507.12638
-- Yan et al. (ReflCtrl), arXiv 2512.13979
-- Yuan et al. (Hidden Error Awareness), arXiv 2605.09502
-- Pal et al. 2023, Future Lens, arXiv 2311.04897
-- Wu, Morris and Levine 2024, "Do language models plan ahead for future tokens?", arXiv 2404.00859
+D25 was decided after the confirmatory verdicts, the audit and the stronger-classifier result were known. That is the order the pre-registration sets for exploratory work.

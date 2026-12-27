@@ -47,22 +47,21 @@ for (name, lift, lo, hi, verdict, col), y in zip(rows, ys):
 ax.text(0.094, 6.05, "lift", ha="right", va="bottom", color=INK2, fontsize=10)
 ax.text(0.098, 6.05, "verdict", ha="left", va="bottom", color=INK2, fontsize=10)
 tr = ax.get_yaxis_transform()
-ax.text(-0.3, 5.85, "Against the combined outside reader", color=INK, fontsize=10.5, fontweight="bold", va="center", transform=tr, clip_on=False)
-ax.text(-0.3, 1.25, "Against the stronger reader (7B)", color=INK, fontsize=10.5, fontweight="bold", va="center", transform=tr, clip_on=False)
+ax.text(-0.3, 5.85, "Against the combined outside classifier", color=INK, fontsize=10.5, fontweight="bold", va="center", transform=tr, clip_on=False)
+ax.text(-0.3, 1.25, "Against the stronger classifier (7B)", color=INK, fontsize=10.5, fontweight="bold", va="center", transform=tr, clip_on=False)
 ax.set_yticks(ys); ax.set_yticklabels([r[0] for r in rows], color=INK)
 ax.tick_params(axis="y", length=0); ax.tick_params(axis="x", colors=INK2)
 ax.set_ylim(0, 6.5); ax.set_xlim(-0.03, 0.125)
 ax.set_xticks([-0.025, 0, 0.025, 0.05, 0.075]); ax.set_xticklabels(["−0.025", "0", "+0.025", "+0.05", "+0.075"])
 ax.spines["left"].set_visible(False); ax.spines["bottom"].set_color(GRID)
-ax.set_xlabel("Lift: probe AUROC minus reader AUROC, on test (point and 98.75% interval)", color=INK2, labelpad=8)
+ax.set_xlabel("Lift: probe AUROC minus classifier AUROC, on test (point and 98.75% interval)", color=INK2, labelpad=8)
 fig.subplots_adjust(left=0.27, right=0.98, top=0.975, bottom=0.30)
 key = [("positive", "the interval is entirely above 0 and reaches the bar"),
        ("null", "the interval is entirely below the bar, so the lift is smaller than δ"),
        ("inconclusive", "the interval includes 0 and reaches the bar: the data cannot tell")]
-fig.text(0.03, 0.155, "The verdict is read from the interval, not from the point:", fontsize=10, color=INK2)
 for i, (k, t) in enumerate(key):
-    fig.text(0.03, 0.108 - 0.043 * i, k, fontsize=10, color=INK, fontweight="bold")
-    fig.text(0.155, 0.108 - 0.043 * i, t, fontsize=10, color=INK2)
+    fig.text(0.03, 0.135 - 0.043 * i, k, fontsize=10, color=INK, fontweight="bold")
+    fig.text(0.155, 0.135 - 0.043 * i, t, fontsize=10, color=INK2)
 fig.savefig(out / "fig2_verdicts.png", facecolor="white"); plt.close(fig)
 
 # ---------------------------------------------------------------- figure 1: setup
@@ -92,12 +91,12 @@ tx = 62
 ax.add_patch(Rectangle((tx - 0.9, y0 - 0.6), 1.8, h + 1.2, fc=BLUE, ec="white", lw=1.5))
 ax.text(tx, y0 - 2.6, "position t", ha="center", fontsize=9.5, color=INK, fontweight="bold")
 # question
-ax.text(50, 46.5, "At position t, is a marker coming in this band?  Three readers answer.",
+ax.text(50, 46.5, "At position t, is a marker coming in this band?  Three classifiers answer.",
         ha="center", fontsize=11, color=INK, fontweight="bold")
-# readers
-box(3, 1, 29, 17, "Inside reader (the probe)", ["A linear readout of the 1.5B's", "own state at t, at one middle", "layer (chosen from layers 1–27)"], BLUE, "#f3f8fe")
-box(35.5, 1, 29, 17, "Outside reader", ["Everything visible up to t:", "the text, output uncertainty,", "the output-layer state, position"], INK2)
-box(68, 1, 29, 17, "Stronger reader", ["The same kind of readout on a", "larger sibling model (7B) that", "reads the same tokens.", "Band 6–10 only"], ORANGE)
+# the three classifiers
+box(3, 1, 29, 17, "The probe", ["A linear readout of the 1.5B's", "own state at t, at one middle", "layer (chosen from layers 1–27)"], BLUE, "#f3f8fe")
+box(35.5, 1, 29, 17, "Outside classifier", ["Everything visible up to t:", "the text, output uncertainty,", "the output-layer state, position"], INK2)
+box(68, 1, 29, 17, "Stronger classifier", ["The same kind of readout on a", "larger sibling model (7B) that", "reads the same tokens.", "Band 6–10 only"], ORANGE)
 for bx, col in ((17.5, BLUE), (50, INK2), (82.5, ORANGE)):
     ax.annotate("", xy=(bx, 18.4), xytext=(tx, y0 - 4.2), arrowprops=dict(arrowstyle="-|>", color=col, lw=1.4, shrinkA=0, shrinkB=0))
 fig.savefig(out / "fig1_setup.png", facecolor="white", bbox_inches="tight", pad_inches=0.25); plt.close(fig)
