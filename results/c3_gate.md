@@ -32,6 +32,10 @@ The pre-registration's provisional gate floor is AUROC 0.75 (§11). Reported aga
 
 ## Layer curves (median summed marker probability)
 
+![Layer curves at the token before an onset, GSM8K and MATH500](c3_logit_lens.png)
+
+The figure plots the table below: the solid line is the median for positions before an onset, the dashed line the median for matched negatives.
+
 | layer | onset, gsm8k | neg, gsm8k | onset, math500 | neg, math500 |
 |---|---|---|---|---|
 | 1 | 4.55e-05 | 3.99e-05 | 5.17e-05 | 3.74e-05 |
