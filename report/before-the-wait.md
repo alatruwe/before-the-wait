@@ -1,6 +1,6 @@
 # Before the wait: does a model's inside forecast a reconsideration marker earlier than the outside does?
 
-*Draft in progress, 2026-12-27.*
+*Draft in progress, 2026-12-30.*
 
 ## Abstract
 
