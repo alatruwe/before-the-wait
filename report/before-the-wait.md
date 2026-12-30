@@ -14,10 +14,10 @@ A hand audit also finds that only 13 of 100 markers are followed by a visible ch
 
 ## 1. Introduction
 
-As part of another project, we developed a tool, [FrictionMap](https://github.com/alatruwe/frictionmap), which gives file-level friction observability in AI coding sessions (developed on Claude Opus 4.6). Among other proxies, it measures re-evaluation patterns in extended thinking traces and it treats lexical markers in thinking blocks as evidence of an internal state: the model is struggling here.\
-In specific cases, it has been shown that an internal state may drive behavior without being reflected in the text of the thinking traces [1] and that raises the question: is the marker the first sign, or is something visible earlier inside?
+As part of an earlier project, we developed a tool, [FrictionMap](https://github.com/alatruwe/frictionmap), which gives file-level friction observability in AI coding sessions (developed on Claude Opus 4.6). Among other proxies, it measures re-evaluation patterns in extended thinking traces and it treats lexical markers in thinking blocks as evidence of an internal state: the model is struggling here.\
+In specific cases, it has been shown that an internal state may drive behavior without being reflected in the text of the thinking traces [[1]](#ref-1) and that raises the question: is the marker the first sign, or is something visible earlier inside?
 
-In language models generally, we know hidden states carry information about tokens several steps ahead [2], and on DeepSeek-R1-Distill-Qwen-1.5B, prior work already showed that, one token before a "wait",  the inside looks different from similar positions where no "wait" follows [3].\
+In language models generally, we know hidden states carry information about tokens several steps ahead [[2]](#ref-2), and on DeepSeek-R1-Distill-Qwen-1.5B, prior work already showed that, one token before a "wait",  the inside looks different from similar positions where no "wait" follows [[3]](#ref-3).\
 What has not been tested, though, is how far back the inside looks different and whether the internal state tells more about a "wait" coming than an outside classifier would.\
 These are the questions we are asking here: does a linear probe on the model's middle layers forecast a marker better than an outside classifier given everything visible, and if so, how far back?
 
@@ -34,7 +34,15 @@ Finally, we consider the meaning of the markers: a hand audit of 100 markers fin
 
 ## 2. Related work
 
-*To be written.*
+Recent work asks whether a model's internal state holds something its text does not show. In a study of emotion concepts in Claude Sonnet 4.5, steering an internal representation changed the model's behavior, in some cases with no visible sign in its reasoning [[1]](#ref-1). Yuan et al. train a linear probe on hidden states to predict whether a reasoning trace is correct. They find a 0.197 gap between a probe on the first reasoning step alone and a classifier on the surface text (0.787 vs 0.590 AUROC) [[8]](#ref-8). In our experiment, we decided in advance how much better the probe must be for the difference to matter, and we set our bar at about a quarter of this gap.
+
+A second line of work shows that hidden states carry information about tokens that are not written yet. Pal et al. show that a single hidden state in GPT-J-6B can be used to predict tokens two or more positions ahead [[2]](#ref-2). Wu et al. ask why this happens: either the model computes features now that only become useful later, or the features that are useful now are also the ones that help later [[9]](#ref-9). Both studies are about tokens in general, and here we ask about one specific event in a reasoning trace.
+
+A third line studies reflection and backtracking inside reasoning models. Zhu et al. find that hidden states separate reflective from non-reflective contexts [[3]](#ref-3). Venhoff et al. find linear directions for backtracking and for expressions of uncertainty in three DeepSeek-R1-Distill models [[5]](#ref-5), and Ward et al. find a backtracking direction that is already present in the base model [[6]](#ref-6). Closest to our marker, Troitskii et al. find features in DeepSeek-R1-Distill-Llama-8B that raise or lower the probability of a "wait" token [[4]](#ref-4). These studies go on to steer the behavior with what they find. They do not measure how far ahead it can be read, and they do not compare it with a classifier reading the outside.
+
+Finally, Yan et al. find a direction that separates reflection steps from the others, and their results suggest that reflection is regulated by the model's uncertainty [[7]](#ref-7). Part of that uncertainty is visible in the model's output distribution. This is why our outside classifier is given the output uncertainty on top of the text.
+
+Taken together, the inside looks different around a reflection marker, and hidden states carry information about what comes next. What had not been measured, and what we do here, is whether the inside forecasts a marker several tokens ahead better than a classifier given everything visible.
 
 ## 3. Method
 
@@ -109,7 +117,7 @@ It was trained on the same training examples and tuned on the same validation se
 
 The measure is the **lift**: probe AUROC minus rival AUROC on a band's test examples. Its uncertainty is a 98.75% interval (95% corrected for four bands) from 10,000 paired bootstrap resamples of whole test problems.
 
-The bar δ = 0.05 is the smallest lift treated as worth caring about. It is about a quarter of the one published gap between a probe and a text classifier (section 2). Each band receives one of three verdicts:
+The bar δ = 0.05 is the smallest lift treated as worth caring about. It is about a quarter of the one published gap between a probe and a text classifier (section 2), which was measured against a weaker classifier than ours. Each band receives one of three verdicts:
 
 | Verdict | Condition |
 |---|---|
@@ -220,15 +228,15 @@ Reproducibility. Code, traces, labels, the audit sheet and all result files are 
 
 ## References
 
-1. Sofroniew et al. 2026, "Emotion Concepts and their Function in a Large Language Model", Transformer Circuits Thread, <https://transformer-circuits.pub/2026/emotions/index.html>
-2. Pal et al. 2023, Future Lens, arXiv 2311.04897
-3. Zhu et al., arXiv 2506.12217
-4. Troitskii et al., arXiv 2510.04128
-5. Venhoff et al., arXiv 2506.18167
-6. Ward et al., arXiv 2507.12638
-7. Yan et al. (ReflCtrl), arXiv 2512.13979
-8. Yuan et al. (Hidden Error Awareness), arXiv 2605.09502
-9. Wu, Morris and Levine 2024, "Do language models plan ahead for future tokens?", arXiv 2404.00859
+1. <a id="ref-1"></a>Sofroniew et al. (2026). *Emotion Concepts and their Function in a Large Language Model*. Transformer Circuits Thread. [transformer-circuits.pub/2026/emotions](https://transformer-circuits.pub/2026/emotions/index.html)
+2. <a id="ref-2"></a>Pal, Sun, Yuan, Wallace and Bau (2023). *Future Lens: Anticipating Subsequent Tokens from a Single Hidden State*. [arXiv:2311.04897](https://arxiv.org/abs/2311.04897)
+3. <a id="ref-3"></a>Zhu, Jiang, Khalili and Zhu (2025). *From Emergence to Control: Probing and Modulating Self-Reflection in Language Models*. [arXiv:2506.12217](https://arxiv.org/abs/2506.12217)
+4. <a id="ref-4"></a>Troitskii, Pal, Wendler, McDougall and Nanda (2025). *Internal states before wait modulate reasoning patterns*. [arXiv:2510.04128](https://arxiv.org/abs/2510.04128)
+5. <a id="ref-5"></a>Venhoff, Arcuschin, Torr, Conmy and Nanda (2025). *Understanding Reasoning in Thinking Language Models via Steering Vectors*. [arXiv:2506.18167](https://arxiv.org/abs/2506.18167)
+6. <a id="ref-6"></a>Ward, Lin, Venhoff and Nanda (2025). *Reasoning-Finetuning Repurposes Latent Representations in Base Models*. [arXiv:2507.12638](https://arxiv.org/abs/2507.12638)
+7. <a id="ref-7"></a>Yan, Sun, Liu and Weng (2025). *ReflCtrl: Controlling LLM Reflection Efficiently via Representation Engineering*. [arXiv:2512.13979](https://arxiv.org/abs/2512.13979)
+8. <a id="ref-8"></a>Yuan, Su, Zhang, Nian and Zhao (2026). *Hidden Error Awareness in Chain-of-Thought Reasoning: The Signal Is Diagnostic, Not Causal*. [arXiv:2605.09502](https://arxiv.org/abs/2605.09502)
+9. <a id="ref-9"></a>Wu, Morris and Levine (2024). *Do language models plan ahead for future tokens?* [arXiv:2404.00859](https://arxiv.org/abs/2404.00859)
 
 ## Appendix A. Decisions made after the freeze
 
