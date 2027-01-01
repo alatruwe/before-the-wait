@@ -1,9 +1,10 @@
-"""Figures 1 and 2 of the report (report/before-the-wait.md).
+"""Figures 1, 2 and 3 of the report (report/before-the-wait.md).
 
     .venv/bin/python scripts/make_report_figures.py . report/figures
 
 Figure 1 is a schematic of the setup; its band widths are not to scale.
 Figure 2 is drawn from results/verdicts.csv and results/stronger_rival.csv; no number is typed by hand.
+Figure 3 is drawn from results/verdicts.csv and results/exploratory/a2_groups.csv; no number is typed by hand.
 The committed PNGs were rendered with the Inter typeface; without it matplotlib falls back to DejaVu Sans
 and the layout shifts slightly. Reads result files only: no probe, rival, activation or example is opened.
 """
@@ -100,4 +101,35 @@ box(68, 1, 29, 17, "Stronger classifier", ["The same kind of readout on a", "lar
 for bx, col in ((17.5, BLUE), (50, INK2), (82.5, ORANGE)):
     ax.annotate("", xy=(bx, 18.4), xytext=(tx, y0 - 4.2), arrowprops=dict(arrowstyle="-|>", color=col, lw=1.4, shrinkA=0, shrinkB=0))
 fig.savefig(out / "fig1_setup.png", facecolor="white", bbox_inches="tight", pad_inches=0.25); plt.close(fig)
+# ---------------------------------------------------------------- figure 3: each group of inputs alone
+G = {(r["band"], r["group"]): float(r["test_auroc"]) for r in csv.DictReader(open(repo / "results/exploratory/a2_groups.csv"))}
+GREY = "#9a9a9a"
+SERIES = [("Probe", BLUE, True, lambda b: float(V[b]["probe_auroc"])),
+          ("Outside classifier", INK, True, lambda b: float(V[b]["rival_auroc"])),
+          ("Output state", GREY, False, lambda b: G[(b, "output")]),
+          ("Text", GREY, False, lambda b: G[(b, "text")]),
+          ("Position", GREY, False, lambda b: G[(b, "position")]),
+          ("Entropy", GREY, False, lambda b: G[(b, "entropy")])]
+X0 = 0.5   # chance: a classifier with no skill scores 0.5, so bars start there
+fig, axes = plt.subplots(2, 2, figsize=(9.2, 5.4), sharex=True)
+# read as rows: 2-5 and 6-10 on top, 11-20 and 21-40 below
+for (r, c), b in zip([(0, 0), (0, 1), (1, 0), (1, 1)], ["2-5", "6-10", "11-20", "21-40"]):
+    ax = axes[r][c]
+    for i, (name, col, bold, f) in enumerate(SERIES):
+        v = f(b)
+        ax.barh(i, v - X0, left=X0, height=0.72, color=col, lw=0)
+        ax.text(v + 0.008, i, f"{v:.3f}", va="center", ha="left", fontsize=9.8, color=INK,
+                fontweight="bold" if bold else "normal")
+    ax.set_title(f"{b.replace('-', '–')} tokens", loc="left", fontsize=11, fontweight="bold", color=INK, pad=6)
+    ax.set_yticks(range(len(SERIES)))
+    ax.set_yticklabels([s[0] for s in SERIES] if c == 0 else [], color=INK, fontsize=10.5)
+    if c == 0:
+        for lab, s in zip(ax.get_yticklabels(), SERIES): lab.set_fontweight("bold" if s[2] else "normal")
+    ax.invert_yaxis(); ax.set_xlim(X0, 1.0); ax.set_xticks([0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
+    ax.tick_params(axis="y", length=0); ax.tick_params(axis="x", colors=INK2, labelsize=10)
+    ax.xaxis.grid(True, color=GRID, lw=1); ax.set_axisbelow(True)
+    ax.spines["left"].set_color(INK2); ax.spines["bottom"].set_color(GRID)
+    if r == 1: ax.set_xlabel("Test AUROC (0.5 is chance)", color=INK2, labelpad=6, fontsize=10)
+fig.subplots_adjust(left=0.185, right=0.975, top=0.94, bottom=0.10, wspace=0.12, hspace=0.26)
+fig.savefig(out / "fig3_inputs.png", facecolor="white"); plt.close(fig)
 print("ok")

@@ -1,6 +1,6 @@
 # Before the wait: does a model's inside forecast a reconsideration marker earlier than the outside does?
 
-*Draft in progress, 2026-12-30.*
+*Draft in progress, 2027-01-01.*
 
 ## Abstract
 
@@ -48,66 +48,69 @@ Taken together, the inside looks different around a reflection marker, and hidde
 
 ### 3.1 Pre-registration
 
-The design was frozen at tag `prereg-freeze` (commit `8ca3ebe`, 2026-10-24), before any probe or rival existed. Before the freeze, data was touched only to generate pilot traces, count markers, read traces, and measure the model's own next-token probabilities one token before a marker. The frozen document fixes the model, the data, the labels, the examples, the probe, the rival, the decision rule and the analyses that follow from each outcome.
+We froze the design before any probe or outside classifier existed. \
+The [pre-registration](https://github.com/alatruwe/before-the-wait/blob/main/methodology/pre-registration.md) fixes the model, the data, the labels, the examples, the probe, the outside classifier, the decision rule and the analyses that follow from each outcome.\
+Before the freeze, we touched data only to generate pilot traces, count markers, read traces, and measure the model's own next-token probabilities one token before a marker.
 
-Where the frozen text was silent on an implementation detail, the detail was decided and dated before the data it concerns existed. These decisions are D15 to D25 in `methodology/decisions.md` and are listed in Appendix A. The deviations log is empty.
+Any implementation detail not in the design was added and dated in a decision log, before running the corresponding step. These decisions are recorded in Appendix A.\
+A deviation log was created to track any change from the initial design. Nothing was changed, so this log is empty.
 
 ### 3.2 Model and data
 
-The model is DeepSeek-R1-Distill-Qwen-1.5B (revision `ad9f0ae0`), run in half precision on an Apple M4 Pro. It was given 320 problems drawn at random (seed 20261018) from the 1,319 problems of the GSM8K test split, with the pilot's problems excluded. Each problem was presented with no system prompt and the instruction to reason step by step and box the final answer. One trace was sampled per problem at temperature 0.6 and top-p 0.95, with at most 4,096 new tokens.
+We use DeepSeek-R1-Distill-Qwen-1.5B. We give it 320 problems drawn at random from the 1,319 problems of the GSM8K test split, leaving out the problems used in the pilot. We sample one trace per problem at temperature 0.6 and top-p 0.95, with at most 4,096 new tokens.
 
-The number of traces was computed, not chosen: it is the smallest count that gives every band the minimum number of test onsets (section 3.7) under the pilot's rates, plus a 20% margin.
+We [computed](https://github.com/alatruwe/before-the-wait/blob/main/results/count_calculations.md) the number of traces from the pilot. It is the smallest number expected to give every band at least 555 test onsets, plus a 20% margin.
 
-A trace was excluded if it looped, meaning a window of 30 consecutive generated tokens occurred three or more times verbatim. This removed 28 traces and left 292. Twenty traces that reached the length cap without looping were kept. The model's boxed answer was correct on 241 of the 292 kept traces (0.825).
+We exclude a trace if it loops, meaning that a window of 30 consecutive generated tokens occurs three or more times word for word. This removes 28 traces and leaves 292. We keep twenty traces that reach the length cap without looping. The model's final answer is correct on 241 of the 292 kept traces (0.825).
 
-The 292 problems were split by problem (seed 20261019) into 146 for training, 44 for validation and 102 for test.
+We split the 292 problems by problem into 146 for training (50%), 44 for validation (15%) and 102 for test (35%).
 
 ### 3.3 Labels
 
-Labels come from the FrictionMap v1 marker lexicon, 13 phrases, copied unchanged from that project at a pinned commit: *actually, wait, hmm, "no,", let me reconsider, on second thought, scratch that, hold on, reconsidering, i was wrong, let me think, now I'm realizing, however*. The lexicon's regular expression was applied to the reasoning text of each trace.
+Our labels come from the [FrictionMap v1 marker lexicon](https://github.com/alatruwe/frictionmap/blob/main/project_design/HOW_IT_WORKS.md#the-signal-set). It has 13 phrases, and we copied it unchanged from that project: *actually, wait, hmm, "no,", let me reconsider, on second thought, scratch that, hold on, reconsidering, i was wrong, let me think, now I'm realizing, however*. We apply the lexicon's regular expression to the reasoning text of each trace.
 
-The first match in a paragraph is an **onset**. Later matches in the same paragraph merge into it. Paragraphs are the model's own, separated by blank lines. The kept traces contain 3,344 matches and 2,519 onsets, 806 of them in the test split. "Wait" accounts for 71.3% of onsets.
+We call the first match in a paragraph an **onset**. Later matches in the same paragraph merge into it. Paragraphs are the model's own, separated by blank lines. The kept traces contain 3,344 matches and 2,519 onsets, 806 of them in the test split. "Wait" accounts for 71.3% of onsets.
 
-The label is therefore the emission of a marker. Whether a marker corresponds to a reconsideration is a separate question, measured by the audit in section 4.3.
+So the label is the appearance of a marker. Whether a marker corresponds to a reconsideration is a separate question, and the audit in section 4.3 measures it.
 
 ### 3.4 Examples
 
-An example is one token position. For each position the distance to the next onset is counted in tokens. A position is a positive for a band if its distance falls in that band (2–5, 6–10, 11–20 or 21–40) and no other match lies between it and the onset.
+An example is one token position. For each position, we count the distance to the next onset in tokens. A position is a positive for a band if its distance falls in that band (2–5, 6–10, 11–20 or 21–40) and no other match lies between it and the onset.
 
-A negative is a position with no marker of any kind in the next 100 tokens. Positions 41 to 100 tokens before an onset are excluded from both classes. Each positive is paired with two negatives whose token is of the same kind (newline, period, comma, other punctuation, digit, word, other), taken from the same trace when one is available. Without this matching, any classifier could score well by detecting the end of a sentence.
+A negative is a position with no marker of any kind in the next 100 tokens. We exclude positions 41 to 100 tokens before an onset from both classes. We pair each positive with two negatives whose token is of the same kind (newline, period, comma, other punctuation, digit, word, other), taken from the same trace when one is available. Without this matching, any classifier could score well by detecting the end of a sentence.
 
-Table 1 gives the counts. The probe and every rival use exactly these examples.
+Table 1 gives the counts. The probe and every classifier we compare it with use exactly these examples.
 
 **Table 1. Examples per band: positives / negatives.**
 
 | Band | Train | Validation | Test | Test onsets |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 2–5 | 4,955 / 9,910 | 1,820 / 3,640 | 3,191 / 6,382 | 794 |
 | 6–10 | 6,028 / 12,056 | 2,164 / 4,328 | 3,861 / 7,722 | 762 |
 | 11–20 | 11,623 / 23,246 | 4,134 / 8,268 | 7,453 / 14,906 | 726 |
 | 21–40 | 21,656 / 43,312 | 7,776 / 15,552 | 13,907 / 27,814 | 661 |
 
-Hidden states were extracted with a second pass of the model over the stored token ids, never over re-tokenized text, at 206,989 positions and all 28 layers.
+We extract hidden states with a second pass of the model over the stored token ids, never over re-tokenized text, at 206,989 positions and all 28 layers.
 
 ### 3.5 The probe
 
-For each band and each of layers 1 to 27, a logistic regression with L2 regularization was fitted on the layer's state at the token, standardized with training statistics. The regularization strength was taken from a grid of five values. For each band, the layer and strength with the highest validation AUROC were chosen and then scored on test once. Layer 28, the state the output is computed from, was withheld from the probe and given to the rival.
+For each band and each of layers 1 to 27, we fit a logistic regression with L2 regularization on the layer's state at the token, standardized with training statistics. The regularization strength comes from a grid of five values. For each band, we choose the layer and strength with the highest validation AUROC, and we score that probe on test once. We leave out layer 28, because the output is computed from it.
 
-### 3.6 The combined rival (the outside classifier)
+### 3.6 The outside classifier
 
-The rival is one logistic regression per band on four groups of features, all computed from tokens up to the position and nothing later:
+The outside classifier is one logistic regression per band. It gets four groups of inputs, all computed from the tokens up to the position and nothing later:
 
 - **Text:** TF-IDF over n-grams of the preceding token ids.
 - **Visible uncertainty:** the entropy of the model's next-token distribution at the position, and its mean and maximum over the previous 16 tokens.
 - **Output state:** the layer-28 hidden state, 1,536 values.
 - **Position:** the token index, tokens since the previous onset, and tokens since the last paragraph break.
 
-It was trained on the same training examples and tuned on the same validation set over a grid of text window, n-gram range and regularization strength. Table 2 gives the chosen settings.
+We train it on the same training examples and tune it on the same validation set, over a grid of text window, n-gram range and regularization strength. Table 2 gives the settings we chose.
 
-**Table 2. Chosen probe and rival per band, with validation AUROC.**
+**Table 2. Chosen probe and outside classifier per band, with validation AUROC. Settings chosen on validation; test results are in Table 3.**
 
-| Band | Probe layer | Probe C | Probe AUROC | Rival window | Rival n-grams | Rival C | Rival AUROC |
-|---|---|---|---|---|---|---|---|
+| Band | Probe layer | Probe strength (C) | Probe AUROC | Classifier window | Classifier n-grams | Classifier strength (C) | Classifier AUROC |
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | 2–5 | 19 | 0.001 | 0.9177 | 16 | 1–3 | 0.001 | 0.8993 |
 | 6–10 | 18 | 0.001 | 0.8527 | 32 | 1–3 | 0.0001 | 0.8350 |
 | 11–20 | 19 | 0.0001 | 0.7732 | 64 | 1–3 | 0.0001 | 0.7645 |
@@ -115,97 +118,113 @@ It was trained on the same training examples and tuned on the same validation se
 
 ### 3.7 Decision rule
 
-The measure is the **lift**: probe AUROC minus rival AUROC on a band's test examples. Its uncertainty is a 98.75% interval (95% corrected for four bands) from 10,000 paired bootstrap resamples of whole test problems.
+We measure the **lift**: probe AUROC minus outside classifier AUROC on a band's test examples. We measure its uncertainty with a paired bootstrap: we resample whole test problems 10,000 times and recompute the lift each time. We report the 98.75% interval, which is 95% corrected for four bands.
 
-The bar δ = 0.05 is the smallest lift treated as worth caring about. It is about a quarter of the one published gap between a probe and a text classifier (section 2), which was measured against a weaker classifier than ours. Each band receives one of three verdicts:
+The bar δ = 0.05 is how much better the probe must be for the difference to matter. We set it at about a quarter of the gap Yuan et al. find between a probe and a classifier on the surface text [[4]](#ref-4). Their text classifier is weaker than our outside classifier, so we expect a smaller gap here. Each band receives one of three verdicts:
 
-| Verdict | Condition |
-|---|---|
-| Positive | interval entirely above 0 and reaching δ |
-| Null | interval entirely below δ |
-| Inconclusive | interval includes 0 and reaches δ |
+| Verdict | Condition | Example |
+| --- | --- | --- |
+| Positive | interval entirely above 0 and reaching δ | `  0  ├────δ──┤` |
+| Null | interval entirely below δ | `  0 ├──┤  δ   ` |
+| Inconclusive | interval includes 0 and reaches δ | `├─0───────δ─┤ ` |
 
-A null is reachable only with enough events. The minimum, computed before the run, is 555 test onsets per band; all four bands exceed it (Table 1). Verdicts at δ = 0.03 and 0.08 are reported as secondary.
+A null is only reachable with enough events. We computed the minimum before the run: 555 test onsets per band. All four bands exceed it (Table 1). We report the verdicts at δ = 0.03 and 0.08 as secondary.
 
 ### 3.8 Checks before the verdicts
 
-- **Gate.** One token before a marker, the model's own output probabilities separate the classes with AUROC 0.946 on validation. The best probe at that distance reaches 0.960 (layer 27), inside the registered window around the model's own figure. This is a wiring check, not a hypothesis.
-- **Shuffled labels.** Probes refitted on permuted training labels score 0.514, 0.538, 0.505 and 0.512 on test, inside the registered 0.45 to 0.55.
+- **Gate.** One token before a marker, the model's own output probabilities separate the two classes with AUROC 0.946 on validation. Our best probe at that distance reaches 0.960 (layer 27), inside the registered window around the model's own score. This checks the wiring. It is not a hypothesis.
+- **Shuffled labels.** When we refit the probes on shuffled training labels, they score 0.514, 0.538, 0.505 and 0.512 on test, inside the registered range of 0.45 to 0.55.
 
 ### 3.9 Analyses conditional on a positive band
 
-Two analyses were registered to run only if a band was positive.
+We registered two analyses that run only if a band is positive.
 
-- **A stronger classifier.** For each positive band, the hidden states of DeepSeek-R1-Distill-Qwen-7B reading the same token ids, with the probe's recipe, every layer eligible, chosen on validation (D24). The registered claim has two levels: level 1, the probe beats the combined rival; level 2, it also beats this classifier.
-- **A hand audit.** One hundred test onsets drawn at random (seed 20261020), each labeled real or false by one person, Adeline, before any per-onset probe score was viewed. A marker is **real** if the trace changes what it held just before the marker, visibly, in the marker's paragraph or the two that follow; a re-check that confirms is false (D23). A registered follow-up comparing probe scores before real and false markers required at least 20 of each.
+- **A stronger classifier.** For each positive band, we take the hidden states of DeepSeek-R1-Distill-Qwen-7B reading the same token ids and build a classifier on them with the probe's recipe. Every layer is eligible, and we choose on validation (D24). The registered claim has two levels. At level 1, the probe beats the outside classifier. At level 2, it also beats this stronger classifier.
+- **A hand audit on meaning.** We draw one hundred test onsets at random. A single annotator, the author, labels each one as a reconsideration or not, before viewing any per-onset probe score. We count a marker as a **reconsideration** if the trace changes what it held just before the marker, visibly, in the marker's paragraph or the two that follow. A re-check that confirms is not a reconsideration. A registered follow-up comparing probe scores before the two kinds of markers needs at least 20 of each.
 
 ## 4. Results
 
-### 4.1 Probe against the combined rival
+### 4.1 Probe against the outside classifier
 
-**Table 3. Confirmatory verdicts on test.**
+In the experiment design, before building the probe and classifier, we predicted positive results for band 2–5 and band 6–10, an inconclusive result for band 11–20 and a null result for band 21–40.
 
-| Band | Probe | Rival | Lift | 98.75% interval | Verdict at δ = 0.05 | Predicted before any probe existed |
-|---|---|---|---|---|---|---|
+We found band 6–10 positive. Its interval is entirely above zero and reaches δ. Its point lift, +0.045, is below δ = 0.05. Band 2–5 is null. Its interval is entirely above zero and entirely below δ, so the lift is real and smaller than the bar. For the two far bands, the data cannot tell. Figure 2, at the end of section 4.2, shows these intervals.
+
+At δ = 0.03, bands 2–5 and 6–10 are positive and the far bands are inconclusive. At δ = 0.08, all four are null.
+
+**Table 3. Confirmatory verdicts on test. Lift is probe AUROC minus outside classifier AUROC.**
+
+| Band | Probe | Outside classifier | Lift | 98.75% interval | Verdict at δ = 0.05 | Predicted |
+| --- | --- | --- | --- | --- | --- | --- |
 | 2–5 | 0.931 | 0.905 | +0.026 | +0.011 to +0.045 | null | positive |
 | 6–10 | 0.868 | 0.823 | +0.045 | +0.022 to +0.076 | positive | positive, smaller lift |
 | 11–20 | 0.801 | 0.770 | +0.031 | −0.002 to +0.068 | inconclusive | inconclusive |
 | 21–40 | 0.730 | 0.709 | +0.021 | −0.019 to +0.067 | inconclusive | null |
 
-Band 6–10 is positive: its interval excludes zero and reaches δ. Its point lift, +0.045, is below δ = 0.05. Band 2–5 is a null of the "real but under δ" kind: its interval lies entirely above zero and entirely below δ. For the two far bands the data cannot tell.
+### 4.2 Probe against the stronger classifier
 
-At δ = 0.03, bands 2–5 and 6–10 are positive and the far bands inconclusive. At δ = 0.08, all four are null.
+We fit the 7B classifier for the only positive band (6–10). Its best layer on validation is 19 (AUROC 0.857).
+
+The verdict is null at 0.05, 0.03 and 0.08, so claim level 2 does not hold. This comparison scores the band's test examples a second time, as registered. The frozen probe's score reproduces exactly.
+
+**Table 4. Band 6–10 on test: the 1.5B probe against the 7B classifier. Lift before rounding.**
+
+| Probe (1.5B, layer 18) | 7B classifier (layer 19) | Lift | 98.75% interval | Verdict at δ = 0.05 |
+| --- | --- | --- | --- | --- |
+| 0.868 | 0.871 | −0.002 | −0.010 to +0.006 | null |
 
 ![Figure 2](figures/fig2_verdicts.png)
 
-**Figure 2.** Lift of the probe over each classifier on test, with its 98.75% interval. The first four rows are the confirmatory verdicts (Table 3); the last row is the stronger-classifier test of section 4.2 (Table 4). Drawn from `results/verdicts.csv` and `results/stronger_rival.csv`.
-
-### 4.2 Probe against the stronger classifier
-
-The 7B classifier was fitted for band 6–10 only. Its best layer on validation was 19 (AUROC 0.857).
-
-**Table 4. Band 6–10 on test: the 1.5B probe against the 7B classifier.**
-
-| Probe (1.5B, layer 18) | 7B classifier (layer 19) | Lift | 98.75% interval | Verdict at δ = 0.05 |
-|---|---|---|---|---|
-| 0.868 | 0.871 | −0.002 | −0.010 to +0.006 | null |
-
-The verdict is null at 0.05, 0.03 and 0.08. Claim level 2 does not hold. This comparison scored the band's test examples a second time, as registered; the frozen probe's score reproduced exactly.
+**Figure 2.** Lift of the probe over each classifier on test, with its 98.75% interval. The first four rows are the confirmatory verdicts (Table 3); the last row is the stronger-classifier test of section 4.2 (Table 4). The numbers are in [`results/verdicts.md`](https://github.com/alatruwe/before-the-wait/blob/main/results/verdicts.md) and [`results/stronger_rival.md`](https://github.com/alatruwe/before-the-wait/blob/main/results/stronger_rival.md).
 
 ### 4.3 The audit
 
-Of the 100 audited onsets, 13 were real and 87 false: a precision of 0.13 (95% interval 0.054 to 0.217, bootstrap over the 53 problems sampled). No item was flagged as a close call or as a lexicon mis-hit. The 13 real markers come from 9 problems.
+Of the 100 audited onsets, 13 are judged reconsiderations and 87 are not. That is a precision of 0.13 (95% interval 0.054 to 0.217, bootstrap over the 53 problems sampled) for the lexicon as a detector of reconsideration. \
+We flagged no item as a close call or as a lexicon mis-hit (the phrase matched inside another word or is not used to question anything, example "wait" in "waiting", "I'll wait"). The 13 reconsiderations come from 9 problems.
 
-The follow-up comparing probe scores before real and false markers was not run: it required 20 real markers.
+We did not run the follow-up comparing probe scores before the two kinds of markers. It needed 20 reconsiderations.
 
 ## 5. Exploratory analyses
 
-These were registered as exploratory. They carry no verdict. Their settings were fixed after the results above were known (D25), which is the registered order.
+The analyses below help read that result: where the outside classifier's score comes from, how the lift changes with distance, and whether the result depends on how we chose the negatives. We registered them as exploratory. They carry no verdict. We fixed their settings after the results above were known.
 
-**Each rival group alone.** Table 5 scores each feature group of the rival by itself.
+**Each group of inputs alone.** \
+The outside classifier is given four kinds of information at once: the text, the entropy, the output state and the position. Its score is one number for all four together, so it does not show how much each of them carries by itself. \
+Table 5 scores each group of inputs of the outside classifier by itself.
 
-**Table 5. Exploratory. Test AUROC of each rival group alone.**
+**Table 5. Exploratory. Test AUROC of each group of inputs alone.**
 
-| Band | Text | Entropy | Output state | Position | Combined rival |
-|---|---|---|---|---|---|
+| Band | Text | Entropy | Output state | Position | All four together |
+| --- | --- | --- | --- | --- | --- |
 | 2–5 | 0.748 | 0.562 | 0.908 | 0.704 | 0.905 |
 | 6–10 | 0.721 | 0.539 | 0.828 | 0.698 | 0.823 |
 | 11–20 | 0.697 | 0.534 | 0.756 | 0.667 | 0.770 |
 | 21–40 | 0.654 | 0.526 | 0.674 | 0.615 | 0.709 |
 
-In the two near bands the output state alone scores slightly above the combined rival. The probe's lift over the output state alone at band 6–10 is +0.041 (+0.031 to +0.051).
+In the two near bands, the output state alone scores slightly above the full outside classifier. At band 6–10, the probe's lift over the output state alone is +0.041 (+0.031 to +0.051). Against the text alone, it is +0.147 (+0.116 to +0.177), about three times its lift over the full outside classifier. The settings of each classifier are in [the exploratory summary](https://github.com/alatruwe/before-the-wait/blob/main/results/exploratory/summary.md#2-each-rival-group-alone).
 
-**Exact distance.** Slicing each band's probes by exact distance, the lift at the chosen layer is above zero at every distance from 2 to 40, between +0.038 and +0.052 across band 6–10, and falling to +0.002 at distance 35. In all four bands, probes on layers 1 to 10 score below the rival on average. The probe and the rival both change at the band boundaries, so a step in the curve at 5→6, 10→11 or 20→21 may be that change.
+![Figure 3](figures/fig3_inputs.png)
 
-![Figure 3](../results/exploratory/a1_curve.png)
+**Figure 3.** Exploratory. Test AUROC per band for the probe (blue), the outside classifier with all four groups of inputs (black), and each group of inputs alone (grey). Bars start at 0.5, the score of a classifier with no skill. The numbers are those of Table 5 and Table 3.
 
-**Figure 3.** Exploratory. Test AUROC at each exact distance, for each band's chosen probe (solid) and its frozen rival (dashed). Dotted vertical lines mark the band boundaries. The layer-by-distance heat maps are in `results/exploratory/`.
+**Exact distance.** \
+A band pools several distances, so its lift could come from only some of them. \
+We slice each band's probes by exact distance. At the chosen layer, the lift is above zero at every distance from 2 to 40. It is between +0.038 and +0.052 across band 6–10, and it falls to +0.002 at distance 35. \
+In all four bands, probes on layers 1 to 10 score below the outside classifier on average. The probe and the outside classifier both change at the band boundaries, so a step in the curve at 5→6, 10→11 or 20→21 may come from that change. The numbers at every distance are in [the exploratory summary](https://github.com/alatruwe/before-the-wait/blob/main/results/exploratory/summary.md#1-exact-distance-curve).
 
-**Same-trace negatives.** Removing the negatives borrowed from other traces changes each band's lift by at most 0.002.
+![Figure 4](../results/exploratory/a1_curve.png)
 
-**Paragraph position.** Positive positions sit later in their paragraph than their matched negatives: a median of 31 to 40 tokens after the last paragraph break, against 22 or 23. In the two near bands about 73% of positives lie in the paragraph before the onset's own.
+**Figure 4.** Exploratory. Test AUROC at each exact distance, for each band's chosen probe (solid) and its frozen outside classifier (dashed). Dotted vertical lines mark the band boundaries. The layer-by-distance heat maps are in the repository, one per band: [2–5](https://github.com/alatruwe/before-the-wait/blob/main/results/exploratory/a1_heatmap_2-5.png), [6–10](https://github.com/alatruwe/before-the-wait/blob/main/results/exploratory/a1_heatmap_6-10.png), [11–20](https://github.com/alatruwe/before-the-wait/blob/main/results/exploratory/a1_heatmap_11-20.png), [21–40](https://github.com/alatruwe/before-the-wait/blob/main/results/exploratory/a1_heatmap_21-40.png).
 
-**Per-trace pages.** Ten test traces (seed 20261021) are rendered with the four probes' scores at every reasoning token in `results/exploratory/traces/`.
+**Same-trace negatives.** \
+When a trace has too few suitable negatives, we take them from another trace. A classifier could then separate positives from negatives just by telling the two problems apart, which has nothing to do with the marker. When we remove the negatives borrowed from other traces, each band's lift changes by at most 0.002. Few negatives are borrowed: 28 in band 2–5, 68 in band 6–10, 641 in band 11–20 and 2,254 in band 21–40 (8%). The numbers per band are in [the exploratory summary](https://github.com/alatruwe/before-the-wait/blob/main/results/exploratory/summary.md#7-same-trace-only-negatives).
+
+**Paragraph position.** \
+We match each negative to its positive on the kind of token: a period with a period, a word with a word. We do not match on how far into its paragraph the token is. Markers often open a paragraph: the model finishes a paragraph, starts a new one, and writes "Wait". So the positions just before a marker tend to sit late in a paragraph, near its end. Negatives can be anywhere. A classifier could then pick up "a paragraph is about to end" and use it as a stand-in for "a marker is coming". \
+Positive positions sit later in their paragraph than their matched negatives: a median of 31 to 40 tokens after the last paragraph break, against 22 or 23. In the two near bands, about 73% of positives lie in the paragraph before the onset's own. The outside classifier is given the number of tokens since the last paragraph break (section 3.6), so it can use this difference too. The numbers per band are in [the exploratory summary](https://github.com/alatruwe/before-the-wait/blob/main/results/exploratory/summary.md#5-where-each-band-falls-relative-to-paragraph-breaks).
+
+**Per-trace pages.** \
+The scores above are averages over thousands of positions. To show the probes along single traces, we render ten test traces with the four probes' scores at every reasoning token. On each page, a score above zero means the probe expects a marker in its band, and orange lines mark the onsets: [01](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_01.html), [02](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_02.html), [03](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_03.html), [04](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_04.html), [05](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_05.html), [06](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_06.html), [07](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_07.html), [08](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_08.html), [09](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_09.html), [10](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_10.html).
 
 ## 6. Discussion
 
@@ -214,17 +233,29 @@ In the two near bands the output state alone scores slightly above the combined 
 ## 7. Limitations
 
 - One model, one dataset, and a label that is mostly one word.
-- The audit has one labeler, who knew which band was positive.
+- The audit has one annotator, who knew which band was positive.
 - The audit's definition counts only a visible change within two paragraphs.
-- The probe, the rival and the 7B classifier each chose the smallest regularization value in the grid in some bands, including the 7B classifier and the rival at band 6–10.
-- The combined rival scored slightly below its own output-state group in the two near bands.
+- The probe, the outside classifier and the 7B classifier each chose the smallest regularization value in the grid in some bands, including the 7B classifier and the outside classifier at band 6–10.
+- The combined outside classifier scored slightly below its own output-state group in the two near bands.
 - The 7B classifier comes from the same family and teacher as the 1.5B.
 - Negatives were matched on token kind, not on position within a paragraph.
 - Lexicon recall was not measured.
+- The stronger classifier was run for band 6–10 only, as registered. The smaller lead at 2–5 tokens was not tested against it.
+- A probe shows what can be predicted from the inside, not what causes the marker.
 
 ## Statements
 
 Reproducibility. Code, traces, labels, the audit sheet and all result files are in the repository. Model weights and hidden states are rebuilt by the scripts.
+
+To get the same numbers:
+
+- **Model:** revision `ad9f0ae0`, run in half precision (fp16) on an Apple M4 Pro.
+- **Prompt:** no system prompt. The user turn is the problem, followed by: `Please reason step by step, and put your final answer within \boxed{}.`
+- **Seeds:** 20261018 for the draw of the 320 problems, 20261019 for the split and the bootstrap, 20261020 for the draw of the audit sample, 20261021 for the per-trace plots.
+- **Lexicon:** copied from FrictionMap at commit `6bc1552d`.
+- **Package versions:** listed in [`notes/environment.md`](https://github.com/alatruwe/before-the-wait/blob/main/notes/environment.md).
+
+**A note on wording.** This report and the repository's files do not use the same names. The pre-registration, the decisions log and the result files call the outside classifier the *rival* or the *outside reader*, and the stronger classifier the *stronger rival* or the *7B reader*. They name the same things. The probe is called the probe in both. The audit files label a marker real when it is a reconsideration and false when it is not.
 
 ## References
 
@@ -240,17 +271,17 @@ Reproducibility. Code, traces, labels, the audit sheet and all result files are 
 
 ## Appendix A. Decisions made after the freeze
 
-Each was recommended in a planning session, decided by Adeline, and dated before the data it concerns existed. Full text and reasons are in `methodology/decisions.md`.
+Each was recommended in a planning session, decided by the author, and dated before the data it concerns existed. Full text and reasons are in [methodology/decisions.md](https://github.com/alatruwe/before-the-wait/blob/main/methodology/decisions.md).
 
 | ID | Date | What it fixed |
-|---|---|---|
+| --- | --- | --- |
 | D15 | 2026-11-13 | Where post-freeze data contact is recorded |
 | D16 | 2026-11-13 | The per-band flag for too few onsets after generation |
 | D17 | 2026-11-13 | No top-up of traces if a band is short |
 | D18 | 2026-11-14 | Dropping unmatched positives if negatives of a kind run out (never triggered) |
-| D19 | 2026-11-14 | The rival's entropy uses the raw output distribution |
-| D20 | 2026-11-14 | The rival's look-back windows count the prompt |
-| D21 | 2026-11-14 | The rival's implementation details, each chosen not to handicap it |
+| D19 | 2026-11-14 | The outside classifier's entropy uses the raw output distribution |
+| D20 | 2026-11-14 | The outside classifier's look-back windows count the prompt |
+| D21 | 2026-11-14 | The outside classifier's implementation details, each chosen not to handicap it |
 | D22 | 2026-11-15 | The verdict procedure: interval method, seeds, resampling unit |
 | D23 | 2026-11-15, final 2026-11-19 | The audit procedure |
 | D24 | 2026-11-21 | The stronger classifier: layers, verdict rule, second test scoring |
