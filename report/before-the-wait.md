@@ -1,7 +1,5 @@
 # Before the wait: does a model's inside forecast a reconsideration marker earlier than the outside does?
 
-*Draft in progress, 2027-01-01.*
-
 ## Abstract
 
 Reading a model's chain of thought is a leading proposal for monitoring it. That only works if the text keeps up with the process behind it. We test this for one behavior in one small model: re-evaluation markers such as "wait" in a reasoning trace.
