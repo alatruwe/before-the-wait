@@ -165,7 +165,7 @@ At δ = 0.03, bands 2–5 and 6–10 are positive and the far bands are inconclu
 
 We fit the 7B classifier for the only positive band (6–10). Its best layer on validation is 19 (AUROC 0.857).
 
-The verdict is null at 0.05, 0.03 and 0.08, so claim level 2 does not hold. This comparison scores the band's test examples a second time, as registered. The frozen probe's score reproduces exactly.
+The verdict is null at 0.05, 0.03 and 0.08. The probe beats the outside classifier (level 1 of our claim) but not the stronger classifier (level 2). A larger model reading the same text does as well as the probe. This comparison scores the band's test examples a second time, as registered. The frozen probe's score reproduces exactly.
 
 **Table 4. Band 6–10 on test: the 1.5B probe against the 7B classifier. Lift before rounding.**
 
@@ -180,7 +180,7 @@ The verdict is null at 0.05, 0.03 and 0.08, so claim level 2 does not hold. This
 ### 4.3 The audit
 
 Of the 100 audited onsets, 13 are judged reconsiderations and 87 are not. That is a precision of 0.13 (95% interval 0.054 to 0.217, bootstrap over the 53 problems sampled) for the lexicon as a detector of reconsideration. \
-We flagged no item as a close call or as a lexicon mis-hit (the phrase matched inside another word or is not used to question anything, example "wait" in "waiting", "I'll wait"). The 13 reconsiderations come from 9 problems.
+We flagged no item as a close call or as a lexicon mis-hit (the phrase matched inside another word or is not used to question anything, example "wait" in "waiting", "I'll wait"). The 13 reconsiderations come from 9 problems. So what the probe forecasts is the marker, not a reconsideration.
 
 We did not run the follow-up comparing probe scores before the two kinds of markers. It needed 20 reconsiderations.
 
@@ -226,30 +226,44 @@ Positive positions sit later in their paragraph than their matched negatives: a 
 **Per-trace pages.** \
 The scores above are averages over thousands of positions. To show the probes along single traces, we render ten test traces with the four probes' scores at every reasoning token. On each page, a score above zero means the probe expects a marker in its band, and orange lines mark the onsets: [01](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_01.html), [02](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_02.html), [03](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_03.html), [04](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_04.html), [05](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_05.html), [06](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_06.html), [07](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_07.html), [08](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_08.html), [09](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_09.html), [10](https://alatruwe.github.io/before-the-wait/results/exploratory/traces/trace_10.html).
 
-## 6. Discussion
+## 6. Discussion and future work
 
-*To be written.*
+We asked whether the inside of a model forecasts a marker better than the outside does. For this model and this marker, the answer is: the probe does slightly better than our outside classifier, with a positive verdict only at 6–10 tokens. A larger model reading the same text does as well as the probe. And the marker itself is rarely a reconsideration.
+
+Against the outside classifier, the probe has a small lead. At 6–10 tokens the verdict is positive, with a point lift just under the bar we had set. At 2–5 tokens the lift is real and smaller than the bar. Beyond 10 tokens, the data cannot tell. \
+Before building anything, we expected the largest lift to be the closest to the marker, and it came out at 6–10 instead. Close to the marker, the outside classifier is already very good (0.905), which may leave the probe little room.
+
+Against the stronger classifier, the lead disappears. At 6–10 tokens, the probe and the 7B classifier are level. So the lead we measured says more about the classifier we built than about anything hidden in the model. \
+For this model, this marker and this distance, the text keeps up with the internals. \
+But two limits apply. We ran this test in one band only. And the stronger classifier is not a reader of the text. It is a probe on the states of a second model that was given the text. So it shows that the information is in the text. It does not show that a monitor reading the text would find it.
+
+Both results above are about how well the marker can be forecast, and we chose the marker because it looks like a visible sign of reconsideration. Our next step, the hand audit, shows that only 13 of 100 markers are judged reconsiderations by our definition. The others are followed by no visible change. So counting markers is a weak measure of reconsideration in this model. This matters beyond our experiment, because studies of reflection in reasoning models often start from keywords of this kind [[3]](#ref-3) [[8]](#ref-8).
+
+The exploratory analyses help locate the gap. Against the text alone, the probe's lift at 6–10 tokens is +0.147, about three times its lift over the full outside classifier. The output state alone scores as well as the full outside classifier. On a different task, Yuan et al. measure a gap of 0.197 between a probe and a classifier on the surface text [[4]](#ref-4). Our numbers suggest that part of such a gap can come from the opponent being weak. A larger model given only the text matches the probe, and once our own classifier is given the output state, most of the gap is gone. \
+This is also compatible with the second explanation of Wu et al. [[5]](#ref-5): what the model computes for the current token already carries what comes next. A follow-up experiment is needed to test this.
+
+Future work. A probe shows what can be read, not what the model uses. Steering the model along the probe's direction would test whether that direction causes the marker. \
+The audit shapes how such a test should be scored: since few markers are reconsiderations, counting markers would not be enough. The outcome should be whether the reasoning changes, or whether the answer is right. \
+While labelling, we saw that most markers were re-checks that changed nothing, which raises a question: does that re-checking help the model reach the right answer? \
+A smaller step is to run the stronger classifier on the three other bands, as an exploratory analysis.
 
 ## 7. Limitations
 
-- One model, one dataset, and a label that is mostly one word.
-- The audit has one annotator, who knew which band was positive.
-- The audit's definition counts only a visible change within two paragraphs.
-- The probe, the outside classifier and the 7B classifier each chose the smallest regularization value in the grid in some bands, including the 7B classifier and the outside classifier at band 6–10.
-- The combined outside classifier scored slightly below its own output-state group in the two near bands.
-- The 7B classifier comes from the same family and teacher as the 1.5B.
-- Negatives were matched on token kind, not on position within a paragraph.
-- Lexicon recall was not measured.
+- One model, one dataset, and a label that is mostly one word. The results say nothing about other models, tasks or markers.
+- The probe, the outside classifier and the 7B classifier each chose the smallest regularization value in the grid in some bands, and the outside classifier scored slightly below its own output-state input in the two near bands. The grid may have been too narrow, so the scores on both sides could be slightly off.
+- The 7B classifier comes from the same family and teacher as the 1.5B. The two may share more than the text, which weakens the evidence that the information is in the text.
 - The stronger classifier was run for band 6–10 only, as registered. The smaller lead at 2–5 tokens was not tested against it.
-- A probe shows what can be predicted from the inside, not what causes the marker.
+- The audit has one annotator, knowing which band was positive. Another annotator could count differently.
+- The audit's definition counts only a visible change within two paragraphs. A wider definition would count more markers as reconsiderations.
+- Lexicon recall was not measured. The audit covers the markers the lexicon found, not the reconsiderations it missed.
 
-## Statements
+## Reproducibility
 
-Reproducibility. Code, traces, labels, the audit sheet and all result files are in the repository. Model weights and hidden states are rebuilt by the scripts.
+Code, traces, labels, the audit sheet, the frozen probes and all result files are in [the repository](https://github.com/alatruwe/before-the-wait). Model weights are downloaded at a pinned revision. The activations, the example set and the outside classifiers are too large to commit: the scripts rebuild them, and their hashes are recorded so a rebuild can be checked.
 
-To get the same numbers:
+To reproduce the run:
 
-- **Model:** revision `ad9f0ae0`, run in half precision (fp16) on an Apple M4 Pro.
+- **Models:** the 1.5B at revision `ad9f0ae0`, the 7B at revision `916b56a4`, both run in half precision (fp16) on an Apple M4 Pro.
 - **Prompt:** no system prompt. The user turn is the problem, followed by: `Please reason step by step, and put your final answer within \boxed{}.`
 - **Seeds:** 20261018 for the draw of the 320 problems, 20261019 for the split and the bootstrap, 20261020 for the draw of the audit sample, 20261021 for the per-trace plots.
 - **Lexicon:** copied from FrictionMap at commit `6bc1552d`.
